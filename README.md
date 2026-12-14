@@ -64,7 +64,10 @@ Each object is one file: its bytes, then its metadata, then a checksum of the me
 3. Rename it into the bucket folder. **This is the only commit point.**
 4. Fsync the folder, update the in-memory key list, and reply `200`.
 
-[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) explains the code in detail.
+![Request flows](docs/flows.png)
+
+[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) explains the code in detail. The diagram is editable:
+open [docs/flows.excalidraw](docs/flows.excalidraw) at excalidraw.com.
 
 ## Scope
 
