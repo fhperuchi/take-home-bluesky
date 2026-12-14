@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"testing/iotest"
+	"time"
 )
 
 var errInjected = errors.New("injected failure")
@@ -139,5 +141,68 @@ func TestDurabilityOrder(t *testing.T) {
 	}
 	if want := []string{"fsync folder"}; !slices.Equal(ops, want) {
 		t.Errorf("DELETE did %q, want %q", ops, want)
+	}
+}
+
+// A write that has already changed its folder when another write's fsync fails
+// must fail too: that failed fsync may have covered both changes.
+func TestFolderSyncFailureAlsoFailsWritesInFlight(t *testing.T) {
+	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
+	cases := map[string]struct {
+		write   func(s *Store) error
+		changed func(s *Store) bool
+	}{
+		"put": {
+			func(s *Store) error {
+				_, err := s.Put(PutInput{Bucket: "bkt", Key: "b", Body: strings.NewReader("x"), Size: 1})
+				return err
+			},
+			func(s *Store) bool { return exists(s.objectPath("bkt", "b")) },
+		},
+		"delete": {
+			func(s *Store) error { return s.Delete("bkt", "old") },
+			func(s *Store) bool { return !exists(s.objectPath("bkt", "old")) },
+		},
+		"create bucket": {
+			func(s *Store) error { return s.CreateBucket("second") },
+			func(s *Store) bool { return exists(s.bucketDir("second")) },
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := newStore(t)
+			put(t, s, "old", "data")
+			if s.stripe("bkt", "a") == s.stripe("bkt", "b") || s.stripe("bkt", "a") == s.stripe("bkt", "old") {
+				t.Fatal("the test needs keys with different locks")
+			}
+
+			var calls atomic.Int32
+			firstSyncing, firstFailed := make(chan struct{}), make(chan struct{})
+			s.fs.syncDir = func(string) error {
+				if calls.Add(1) > 1 {
+					<-firstFailed
+					return nil
+				}
+				close(firstSyncing)
+				for deadline := time.Now().Add(5 * time.Second); !c.changed(s) && time.Now().Before(deadline); {
+					time.Sleep(time.Millisecond)
+				}
+				close(firstFailed)
+				return errInjected
+			}
+
+			first := make(chan error, 1)
+			go func() {
+				_, err := s.Put(PutInput{Bucket: "bkt", Key: "a", Body: strings.NewReader("x"), Size: 1})
+				first <- err
+			}()
+			<-firstSyncing
+			if err := c.write(s); !errors.Is(err, ErrWritesDisabled) {
+				t.Errorf("write in flight got %v, want ErrWritesDisabled", err)
+			}
+			if err := <-first; !errors.Is(err, errInjected) {
+				t.Errorf("first write got %v, want the fsync error", err)
+			}
+		})
 	}
 }

@@ -45,6 +45,7 @@ type Store struct {
 	// Set after a failed folder fsync, cleared only by a restart. Retrying is
 	// not safe: the next fsync can succeed without the data being on disk.
 	writesDisabled atomic.Bool
+	syncMu         sync.Mutex // see syncDir
 
 	stripes  [256]sync.RWMutex // one per group of keys
 	createMu sync.Mutex
@@ -124,7 +125,14 @@ func (s *Store) commit(bucket, key string, change func(path string) error, updat
 
 func (s *Store) Close() error { return s.lock.Close() }
 
+// syncDir runs one folder fsync at a time. A failed fsync may have covered other
+// writes too, so those must see writesDisabled instead of trusting a later fsync.
 func (s *Store) syncDir(path string) error {
+	s.syncMu.Lock()
+	defer s.syncMu.Unlock()
+	if s.writesDisabled.Load() {
+		return ErrWritesDisabled
+	}
 	if err := s.fs.syncDir(path); err != nil {
 		s.writesDisabled.Store(true)
 		s.opt.Log.Error("folder fsync failed; writes disabled until restart", "path", path, "err", err)

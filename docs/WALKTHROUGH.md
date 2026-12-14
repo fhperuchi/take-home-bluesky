@@ -79,6 +79,7 @@ works if that key is deleted.
 - 256 locks, chosen by a hash of bucket and key. Only commits, deletes and file opens take them.
 - Two PUTs to one key: both upload in parallel, and the last to commit wins.
 - A reader cannot see an object before it is durable, because the commit holds the lock through the folder fsync.
+- Folder fsyncs run one at a time, across the whole store. If one fails, every write still waiting fails too.
 - One separate lock protects the key list, and it is never held during disk work.
 
 ## Recovery
@@ -92,7 +93,7 @@ and skipped, so one bad object cannot stop the server.
 | | |
 |---|---|
 | Small PUT, engine only | 10 ms median, 19 ms p99, nearly all fsync |
-| 32 parallel writers | About 190 PUTs per second |
+| 32 parallel writers | About 125 PUTs per second |
 | Startup with 50,000 objects | 1.8 s |
 | One page of 1,000 keys | 26 µs |
 | Peak memory, 1 GB upload and download | 18 MB |
@@ -114,6 +115,13 @@ test needs something like `dm-log-writes` on Linux or pulling the plug on a VM.
 **Why stop all writes after a failed folder fsync?**
 After a failed fsync, Linux can mark the lost pages as clean, so the next fsync succeeds without the data being on disk.
 PostgreSQL hit this in 2018 and now crashes on purpose. Restarting re-reads the true state from disk.
+
+**Why do folder fsyncs run one at a time?**
+A code review found a bug here. Two PUTs rename in the same folder, and the first one's fsync fails. That fsync may have
+covered both renames, but the second PUT then ran its own fsync, got a success it could not trust, and returned `200`.
+Now the fsync and the check for an earlier failure share one lock (`syncDir` in `store.go`), and
+`TestFolderSyncFailureAlsoFailsWritesInFlight` covers PUT, DELETE and bucket creation. It cost about 30% of peak write
+speed, from 180 to 125 PUTs per second. Group commit, where one fsync serves many waiting writes, would win that back.
 
 **Why not stop after a failed file fsync too?**
 That file was never visible. Deleting it and returning an error is safe.
@@ -146,7 +154,8 @@ Only the metadata. One checksum covers the whole object, so checking a range wou
 block would fix this.
 
 **Can a GET be delayed by a PUT?**
-Yes, briefly: if both keys share a lock, the GET waits for one folder fsync, a few milliseconds.
+Yes, if both keys share a lock. The GET then waits for that PUT's folder fsync, and for any fsyncs queued ahead of it:
+a few milliseconds normally, more under heavy writes.
 
 **What happens when the disk fills up?**
 Uploads that would break the 1 GiB reserve are refused with `507` before any data is read. Parallel uploads can still pass
