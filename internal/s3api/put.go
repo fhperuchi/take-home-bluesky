@@ -99,6 +99,7 @@ func objectHeaders(h http.Header) (headers, userMeta map[string]string, err erro
 	size := 0
 	for name, values := range h {
 		if suffix, ok := strings.CutPrefix(name, metaPrefix); ok {
+			suffix = strings.ToLower(suffix)
 			userMeta[suffix] = strings.Join(values, ",")
 			size += len(suffix) + len(userMeta[suffix])
 		}

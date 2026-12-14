@@ -510,3 +510,20 @@ func TestSlowTransfersAreNotStalls(t *testing.T) {
 		t.Errorf("slow download: %d bytes, %v", got.Len(), err)
 	}
 }
+
+// Clients use the header name as the metadata key, so its case matters. Go's
+// own client hides this by canonicalising names; read the raw response instead.
+func TestMetadataNamesAreLowerCase(t *testing.T) {
+	s := start(t)
+	s.do("PUT", "/bkt/k", "x", "x-amz-meta-Owner: me")
+	conn, err := net.Dial("tcp", strings.TrimPrefix(s.url, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fmt.Fprint(conn, "HEAD /bkt/k HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+	raw, _ := io.ReadAll(conn)
+	if !strings.Contains(string(raw), "\r\nx-amz-meta-owner: me\r\n") {
+		t.Errorf("got\n%s", raw)
+	}
+}

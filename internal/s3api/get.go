@@ -50,7 +50,8 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request, bucket, key string
 		head.Set(name, value)
 	}
 	for name, value := range meta.UserMeta {
-		head.Set(metaPrefix+name, value)
+		// Clients use the name as the metadata key, so avoid Set, which capitalises it.
+		head["x-amz-meta-"+name] = []string{value}
 	}
 	head.Set("Accept-Ranges", "bytes")
 	head.Set("Content-Length", strconv.FormatInt(n, 10))
