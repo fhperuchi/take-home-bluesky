@@ -50,9 +50,14 @@ Other clients need path-style URLs: `UsePathStyle` in Go, `forcePathStyle` in Ja
 ## Test
 
 ```sh
-make test   # Go tests with the race detector, including 20 rounds of kill -9 under load
-make e2e    # AWS CLI, boto3, and the AWS SDKs for Go and JavaScript; needs uv, node and 4 GB of free disk
-make demo   # guided demo, including a crash in the middle of an upload
+# Go tests with the race detector, including 20 rounds of kill -9 under load
+go test -race -count=1 ./...
+
+# AWS CLI, boto3, and the AWS SDKs for Go and JavaScript; needs uv, node and 4 GB of free disk
+./e2e/run.sh
+
+# Guided demo, including a crash in the middle of an upload
+./demo.sh
 ```
 
 ## How it works
