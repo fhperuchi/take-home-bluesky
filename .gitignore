@@ -1,5 +1,10 @@
 /data/
 /bin/
+/bskystore
+/hello.txt
+/out.txt
+/part.txt
+*.test
 /.idea/
 .venv/
 __pycache__/
