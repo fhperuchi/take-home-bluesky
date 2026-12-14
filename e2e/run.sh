@@ -7,25 +7,8 @@ for tool in go aws uv node npm; do
   command -v $tool >/dev/null || { echo "missing tool: $tool"; exit 1; }
 done
 
-WORK=$(mktemp -d)
 PORT=$((20000 + RANDOM % 20000))
-SERVER=
-cleanup() {
-  [ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null && wait "$SERVER" 2>/dev/null
-  rm -rf "$WORK"
-}
-trap cleanup EXIT
-
-# Dummy credentials and an empty config: a real AWS account is never contacted.
-unset AWS_PROFILE AWS_SESSION_TOKEN
-export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
-export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1 AWS_PAGER=
-export AWS_ENDPOINT_URL="http://127.0.0.1:$PORT"
-
-go build -o "$WORK/bskystore" .
-"$WORK/bskystore" -addr "127.0.0.1:$PORT" -data "$WORK/data" 2>"$WORK/server.log" &
-SERVER=$!
-for _ in $(seq 100); do nc -z 127.0.0.1 "$PORT" 2>/dev/null && break; sleep 0.1; done
+. e2e/server.sh
 
 check() { # check "name" "got" "want"
   if [ "$2" = "$3" ]; then echo "  ok    $1"; else
@@ -81,9 +64,7 @@ check "the failed cp did not touch the object" "$(aws s3 cp --quiet s3://cli/cp.
 
 echo "== restart"
 kill -9 "$SERVER"; wait "$SERVER" 2>/dev/null || true
-"$WORK/bskystore" -addr "127.0.0.1:$PORT" -data "$WORK/data" 2>>"$WORK/server.log" &
-SERVER=$!
-for _ in $(seq 100); do nc -z 127.0.0.1 "$PORT" 2>/dev/null && break; sleep 0.1; done
+start_server
 check "objects survive kill -9" "$(api head-object --bucket cli --key docs/hello.txt --query ETag)" "$MD5"
 
 echo "== boto3"

@@ -3,31 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-WORK=$(mktemp -d)
 PORT=${PORT:-9100}
-SERVER=
-trap '[ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null; rm -rf "$WORK"' EXIT
-
-unset AWS_PROFILE AWS_SESSION_TOKEN
-export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_PAGER=
-export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
-export AWS_ENDPOINT_URL="http://127.0.0.1:$PORT"
+. e2e/server.sh
 
 title() { printf '\n\033[1m%s\033[0m\n' "$1"; [ -n "${NOPAUSE:-}" ] || read -r; }
 run() { printf '\033[36m$ %s\033[0m\n' "$*"; "$@" || true; }
-start() {
-  "$WORK/bskystore" -addr "127.0.0.1:$PORT" -data "$WORK/data" 2>>"$WORK/server.log" &
-  SERVER=$!
-  for _ in $(seq 100); do
-    kill -0 "$SERVER" 2>/dev/null || { cat "$WORK/server.log"; exit 1; }
-    nc -z 127.0.0.1 "$PORT" 2>/dev/null && return
-    sleep 0.1
-  done
-  exit 1
-}
 
-go build -o "$WORK/bskystore" .
-start
 cd "$WORK"
 echo "hello bluesky" > hello.txt
 head -c 50000000 /dev/urandom > big.bin
@@ -65,7 +46,7 @@ run kill -9 "$SERVER"
 wait "$SERVER" "$UPLOAD" 2>/dev/null || true
 
 title "7. Restart: the old object is intact and the partial upload is gone"
-start
+start_server
 run ls -lh data/tmp
 run aws s3api get-object --bucket demo --key docs/hello.txt out.txt
 run cat out.txt
