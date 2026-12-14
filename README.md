@@ -14,6 +14,7 @@ go run .          # listens on 127.0.0.1:9000, stores in ./data
 ```
 
 Options: `-addr`, `-data`, and `-min-free` (free bytes to keep in reserve, 1 GiB by default).
+The reserve is checked when each upload starts, so parallel uploads can exceed it.
 
 ## Use
 

@@ -19,7 +19,7 @@ import (
 func main() {
 	addr := flag.String("addr", "127.0.0.1:9000", "address to listen on")
 	data := flag.String("data", "./data", "folder for stored objects")
-	minFree := flag.Uint64("min-free", 1<<30, "refuse uploads that would leave fewer free bytes than this")
+	minFree := flag.Uint64("min-free", 1<<30, "free bytes to keep in reserve, checked when each upload starts; parallel uploads can exceed it")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
