@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -63,13 +64,13 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request) error {
 	rawBucket, rawKey, _ := strings.Cut(strings.TrimPrefix(r.URL.EscapedPath(), "/"), "/")
 	bucket, err1 := url.PathUnescape(rawBucket)
 	key, err2 := url.PathUnescape(rawKey)
-	if errors.Join(err1, err2) != nil || !utf8.ValidString(key) {
+	query, err3 := url.ParseQuery(r.URL.RawQuery)
+	if errors.Join(err1, err2, err3) != nil || !utf8.ValidString(key) {
 		return badRequest("InvalidURI", "Couldn't parse the specified URI.")
 	}
 	if len(key) > maxKeyLength {
 		return badRequest("KeyTooLongError", "Your key is too long.")
 	}
-	query := r.URL.Query()
 	if bucket == "" {
 		return notImplemented("ListBuckets")
 	}
@@ -117,14 +118,10 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request) error {
 
 // allowOnly rejects unknown query parameters. SDKs add x-id, which is harmless.
 func allowOnly(query url.Values, names ...string) error {
-next:
 	for name := range query {
-		for _, ok := range append(names, "x-id") {
-			if name == ok {
-				continue next
-			}
+		if name != "x-id" && !slices.Contains(names, name) {
+			return notImplemented("query parameter " + name)
 		}
-		return notImplemented("query parameter " + name)
 	}
 	return nil
 }

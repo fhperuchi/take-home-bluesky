@@ -527,3 +527,13 @@ func TestMetadataNamesAreLowerCase(t *testing.T) {
 		t.Errorf("got\n%s", raw)
 	}
 }
+
+// url.Values drops parameters it cannot parse. Treating such a request as a
+// plain PUT would overwrite the object.
+func TestMalformedQueryIsRejected(t *testing.T) {
+	s := start(t)
+	s.do("PUT", "/bkt/k", "old")
+	s.do("PUT", "/bkt/k?partNumber=1;uploadId=x", "part").fails(400, "InvalidURI")
+	s.do("GET", "/bkt?list-type=2&prefix=%zz", "").fails(400, "InvalidURI")
+	s.do("GET", "/bkt/k", "").content("old")
+}
