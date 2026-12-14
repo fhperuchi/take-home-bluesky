@@ -6,6 +6,7 @@ import (
 	"hash/crc32"
 	"io"
 	"os"
+	"path/filepath"
 )
 
 // Object is an open file, so it keeps its original bytes even if the key is
@@ -32,15 +33,21 @@ func (s *Store) Get(bucket, key string) (*Object, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open object: %w", err)
 	}
-	meta, err := readFooter(f)
-	if err == nil && meta.Key != key {
-		err = fmt.Errorf("%w: file belongs to another key", ErrCorrupt)
-	}
+	meta, err := readMeta(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
 	return &Object{f: f, meta: meta}, nil
+}
+
+// readMeta also checks that the file holds the key it is named after.
+func readMeta(f *os.File) (Meta, error) {
+	meta, err := readFooter(f)
+	if err == nil && hashKey(meta.Key) != filepath.Base(f.Name()) {
+		err = fmt.Errorf("%w: file name does not match its key", ErrCorrupt)
+	}
+	return meta, err
 }
 
 // Stream copies n bytes from off. For a full read, the last chunk is held back

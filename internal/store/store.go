@@ -89,21 +89,36 @@ func (s *Store) Delete(bucket, key string) error {
 	if !s.BucketExists(bucket) {
 		return ErrNoSuchBucket
 	}
+	err := s.commit(bucket, key, func(path string) error {
+		err := os.Remove(path)
+		if errors.Is(err, os.ErrNotExist) {
+			return ErrNoSuchKey
+		}
+		if err != nil {
+			return diskError("delete", err)
+		}
+		return nil
+	}, func() { s.indexRemove(bucket, key) })
+	if errors.Is(err, ErrNoSuchKey) {
+		return nil
+	}
+	return err
+}
+
+// commit changes one object's file and makes the change durable. Readers of the
+// key wait until it is. The index follows the disk even if the fsync fails.
+func (s *Store) commit(bucket, key string, change func(path string) error, updateIndex func()) error {
 	mu := s.stripe(bucket, key)
 	mu.Lock()
 	defer mu.Unlock()
 	if s.writesDisabled.Load() {
 		return ErrWritesDisabled
 	}
-	err := os.Remove(s.objectPath(bucket, key))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
+	if err := change(s.objectPath(bucket, key)); err != nil {
+		return err
 	}
-	if err != nil {
-		return diskError("delete", err)
-	}
-	err = s.syncDir(s.bucketDir(bucket))
-	s.indexRemove(bucket, key)
+	err := s.syncDir(s.bucketDir(bucket))
+	updateIndex()
 	return err
 }
 

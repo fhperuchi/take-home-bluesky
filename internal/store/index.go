@@ -13,6 +13,10 @@ type Entry struct {
 	Modified time.Time
 }
 
+func (m Meta) entry() Entry {
+	return Entry{Key: m.Key, MD5: m.MD5, Size: m.Size, Modified: m.Modified}
+}
+
 type ListInput struct {
 	Prefix, Delimiter string
 	After             string // start after this key

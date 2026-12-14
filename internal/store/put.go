@@ -55,7 +55,13 @@ func (s *Store) Put(in PutInput) (Meta, error) {
 	if err != nil {
 		return Meta{}, err
 	}
-	committed, err = s.commit(tmp.Name(), in.Bucket, meta)
+	err = s.commit(in.Bucket, in.Key, func(path string) error {
+		if err := s.fs.rename(tmp.Name(), path); err != nil {
+			return diskError("commit", err)
+		}
+		committed = true
+		return nil
+	}, func() { s.indexPut(in.Bucket, meta.entry()) })
 	return meta, err
 }
 
@@ -115,21 +121,4 @@ func (s *Store) writeObject(tmp *os.File, in PutInput) (Meta, error) {
 		return Meta{}, diskError("fsync object", err)
 	}
 	return meta, nil
-}
-
-// commit can return renamed=true with an error: the folder fsync may fail.
-func (s *Store) commit(tmpPath, bucket string, meta Meta) (renamed bool, err error) {
-	mu := s.stripe(bucket, meta.Key)
-	mu.Lock()
-	defer mu.Unlock()
-	if s.writesDisabled.Load() {
-		return false, ErrWritesDisabled
-	}
-	if err := s.fs.rename(tmpPath, s.objectPath(bucket, meta.Key)); err != nil {
-		return false, diskError("commit", err)
-	}
-	// Readers wait on the lock until the rename is durable.
-	err = s.syncDir(s.bucketDir(bucket))
-	s.indexPut(bucket, Entry{Key: meta.Key, MD5: meta.MD5, Size: meta.Size, Modified: meta.Modified})
-	return true, err
 }

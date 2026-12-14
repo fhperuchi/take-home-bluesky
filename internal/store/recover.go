@@ -91,26 +91,23 @@ func (s *Store) loadBucket(bucket string) error {
 	entries := make([]Entry, 0, len(files))
 	for _, file := range files {
 		path := filepath.Join(dir, file.Name())
-		meta, err := readMeta(path)
-		if err == nil && hashKey(meta.Key) != file.Name() {
-			err = fmt.Errorf("%w: file name does not match its key", ErrCorrupt)
-		}
+		meta, err := readMetaAt(path)
 		if err != nil {
 			s.opt.Log.Error("skipping unreadable object", "path", path, "err", err)
 			continue
 		}
-		entries = append(entries, Entry{Key: meta.Key, MD5: meta.MD5, Size: meta.Size, Modified: meta.Modified})
+		entries = append(entries, meta.entry())
 	}
 	slices.SortFunc(entries, func(a, b Entry) int { return strings.Compare(a.Key, b.Key) })
 	s.index[bucket] = entries
 	return s.syncDir(dir)
 }
 
-func readMeta(path string) (Meta, error) {
+func readMetaAt(path string) (Meta, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return Meta{}, err
 	}
 	defer f.Close()
-	return readFooter(f)
+	return readMeta(f)
 }

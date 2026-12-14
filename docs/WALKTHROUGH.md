@@ -20,9 +20,9 @@ data/
 | File | Job |
 |---|---|
 | `main.go` | Flags, startup, graceful shutdown |
-| `internal/store/put.go` | **The most important file:** write, fsync, rename, fsync |
+| `internal/store/put.go` | **Start here:** write, fsync, then commit by renaming |
 | `internal/store/object.go` | Open and stream an object |
-| `internal/store/store.go` | Buckets, delete, locks, disk errors |
+| `internal/store/store.go` | `commit`, the step PUT and DELETE share; buckets, locks, disk errors |
 | `internal/store/recover.go` | Startup: lock, clean, rebuild the key list |
 | `internal/store/index.go` | Sorted key list, prefixes, pages |
 | `internal/store/format.go` | Metadata at the end of each file |
@@ -45,7 +45,7 @@ data/
 4. **`writeObject`** copies 256 KB at a time while computing MD5 and CRC32C. No lock is held, so a slow client blocks nobody.
    It then checks the length and calls `Finalize` to verify the client's checksums.
 5. It writes the metadata and calls **fsync on the file**.
-6. **`commit`** takes the key's lock, **renames**, calls **fsync on the folder**, and updates the key list.
+6. **`commit`** in `store.go` takes the key's lock, **renames**, calls **fsync on the folder**, and updates the key list.
 7. The client gets `200` with the MD5 as the ETag.
 
 ### Why two fsyncs?
