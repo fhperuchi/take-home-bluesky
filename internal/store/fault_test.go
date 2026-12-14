@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -117,5 +118,26 @@ func TestDeleteFolderSyncFailure(t *testing.T) {
 	}
 	if err := s.Delete("bkt", "k"); !errors.Is(err, ErrWritesDisabled) {
 		t.Errorf("a retry must not report success, got %v", err)
+	}
+}
+
+// kill -9 cannot test power-loss safety, because the kernel still writes its
+// cache. What protects against a power cut is this exact order.
+func TestDurabilityOrder(t *testing.T) {
+	s := newStore(t)
+	var ops []string
+	s.fs.syncFile = func(f *os.File) error { ops = append(ops, "fsync file"); return realFS.syncFile(f) }
+	s.fs.rename = func(a, b string) error { ops = append(ops, "rename"); return realFS.rename(a, b) }
+	s.fs.syncDir = func(p string) error { ops = append(ops, "fsync folder"); return realFS.syncDir(p) }
+	put(t, s, "k", "data")
+	if want := []string{"fsync file", "rename", "fsync folder"}; !slices.Equal(ops, want) {
+		t.Errorf("PUT did %q, want %q", ops, want)
+	}
+	ops = nil
+	if err := s.Delete("bkt", "k"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"fsync folder"}; !slices.Equal(ops, want) {
+		t.Errorf("DELETE did %q, want %q", ops, want)
 	}
 }
