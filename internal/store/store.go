@@ -158,6 +158,8 @@ func hashKey(key string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// stripe returns the lock for one object: the same object always gets the same
+// lock, and different objects usually get different ones so they run in parallel.
 func (s *Store) stripe(bucket, key string) *sync.RWMutex {
 	h := fnv.New32a()
 	h.Write([]byte(bucket + "\x00" + key))
