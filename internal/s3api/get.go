@@ -102,6 +102,7 @@ func ifRangeHolds(value, etag string, modified time.Time) bool {
 	return err == nil && t.Equal(modified)
 }
 
+// rangeKind is how a GET treats the Range header.
 type rangeKind int
 
 const (

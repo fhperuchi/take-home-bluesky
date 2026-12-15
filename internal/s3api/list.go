@@ -13,6 +13,7 @@ import (
 
 const maxPage = 1000
 
+// listResult is the XML reply to ListObjectsV2.
 type listResult struct {
 	XMLName               xml.Name `xml:"http://s3.amazonaws.com/doc/2006-03-01/ ListBucketResult"`
 	Name                  string
@@ -28,12 +29,14 @@ type listResult struct {
 	CommonPrefixes        []listPrefix
 }
 
+// listEntry is one object in a listResult.
 type listEntry struct {
 	Key, LastModified, ETag string
 	Size                    int64
 	StorageClass            string
 }
 
+// listPrefix is one group of keys in a listResult, when a delimiter is used.
 type listPrefix struct{ Prefix string }
 
 func (h *handler) list(w http.ResponseWriter, q url.Values, bucket string) error {

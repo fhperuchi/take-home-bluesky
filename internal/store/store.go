@@ -31,11 +31,13 @@ var (
 	ErrLocked            = errors.New("data folder is in use by another server")
 )
 
+// Options are the settings Open uses.
 type Options struct {
 	MinFree uint64 // free bytes to keep in reserve
 	Log     *slog.Logger
 }
 
+// Store is the storage engine: objects on disk plus an in-memory index of keys.
 type Store struct {
 	dir  string
 	opt  Options

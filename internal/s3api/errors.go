@@ -10,6 +10,7 @@ import (
 	"bskystore/internal/store"
 )
 
+// apiError is an S3 error reply: an HTTP status and an S3 error code.
 type apiError struct {
 	Status        int
 	Code, Message string

@@ -22,6 +22,7 @@ const maxKeyLength = 1024
 // stallTimeout limits how long a connection may go without moving any bytes.
 var stallTimeout = 60 * time.Second
 
+// handler turns S3 HTTP requests into calls to the store.
 type handler struct {
 	store *store.Store
 	log   *slog.Logger
@@ -162,6 +163,7 @@ func (w *responseWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// bodyReader extends the read stall timeout each time the body is read.
 type bodyReader struct {
 	io.ReadCloser
 	w *responseWriter

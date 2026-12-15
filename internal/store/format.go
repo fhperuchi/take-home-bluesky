@@ -28,6 +28,7 @@ type Checksum struct {
 	Value     string // base64
 }
 
+// Meta is the metadata saved in the footer at the end of each object file.
 type Meta struct {
 	Key      string
 	Size     int64

@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// Entry is one object in the in-memory index, with what a listing needs.
 type Entry struct {
 	Key, MD5 string
 	Size     int64
@@ -17,6 +18,7 @@ func (m Meta) entry() Entry {
 	return Entry{Key: m.Key, MD5: m.MD5, Size: m.Size, Modified: m.Modified}
 }
 
+// ListInput selects one page of a listing.
 type ListInput struct {
 	Prefix, Delimiter string
 	After             string // start after this key
@@ -24,6 +26,7 @@ type ListInput struct {
 	Max               int
 }
 
+// ListResult is one page of a listing.
 type ListResult struct {
 	Entries      []Entry
 	Prefixes     []string // keys grouped by Delimiter

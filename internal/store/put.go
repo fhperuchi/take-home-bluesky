@@ -12,6 +12,7 @@ import (
 
 const bufferSize = 256 << 10
 
+// PutInput describes one upload: where it goes, its body and its headers.
 type PutInput struct {
 	Bucket, Key       string
 	Body              io.Reader
