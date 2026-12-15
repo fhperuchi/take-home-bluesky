@@ -35,6 +35,8 @@ type ListResult struct {
 	LastIsPrefix bool
 }
 
+// find returns key's position in the sorted entries and true, or, if key is
+// missing, the position it would take and false.
 func find(entries []Entry, key string) (int, bool) {
 	return slices.BinarySearchFunc(entries, key, func(e Entry, key string) int {
 		return strings.Compare(e.Key, key)
