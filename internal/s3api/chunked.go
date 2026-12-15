@@ -27,6 +27,7 @@ type chunkedReader struct {
 	trailers http.Header
 }
 
+// newChunkedReader wraps the request body so reads return only the object's bytes.
 func newChunkedReader(r *bufio.Reader) *chunkedReader {
 	return &chunkedReader{r: r, trailers: http.Header{}}
 }
@@ -34,6 +35,8 @@ func newChunkedReader(r *bufio.Reader) *chunkedReader {
 // Trailers is complete once Read has returned io.EOF.
 func (c *chunkedReader) Trailers() http.Header { return c.trailers }
 
+// Read returns the data of the current chunk, moving to the next chunk when it
+// runs out. After the last chunk and its trailers it returns io.EOF.
 func (c *chunkedReader) Read(p []byte) (int, error) {
 	if c.err == nil && c.left == 0 {
 		c.err = c.nextChunk()
@@ -49,6 +52,8 @@ func (c *chunkedReader) Read(p []byte) (int, error) {
 	return n, c.err
 }
 
+// nextChunk reads the CRLF that ends the previous chunk, then the next size
+// line. A size of 0 means the data is over and the trailers follow.
 func (c *chunkedReader) nextChunk() error {
 	if c.started {
 		if line, err := c.line(); err != nil {
@@ -74,6 +79,8 @@ func (c *chunkedReader) nextChunk() error {
 	return nil
 }
 
+// readTrailers reads "name:value" lines, such as the checksum, until an empty
+// line. It allows at most maxTrailers of them.
 func (c *chunkedReader) readTrailers() error {
 	for range maxTrailers {
 		line, err := c.line()
@@ -92,6 +99,8 @@ func (c *chunkedReader) readTrailers() error {
 	return errMalformedChunk
 }
 
+// line reads one line ending in CRLF and returns it without the CRLF. Lines
+// longer than maxChunkLine are rejected, so a client cannot use up memory.
 func (c *chunkedReader) line() (string, error) {
 	var line []byte
 	for len(line) < maxChunkLine {
@@ -111,6 +120,8 @@ func (c *chunkedReader) line() (string, error) {
 	return "", errMalformedChunk
 }
 
+// unexpectedEOF turns io.EOF into io.ErrUnexpectedEOF: a body that ends before
+// the final chunk is cut off, not complete.
 func unexpectedEOF(err error) error {
 	if err == io.EOF {
 		return io.ErrUnexpectedEOF
