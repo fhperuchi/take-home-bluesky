@@ -9,13 +9,13 @@ import (
 
 // Entry is one object in the in-memory index, with what a listing needs.
 type Entry struct {
-	Key, MD5 string
-	Size     int64
-	Modified time.Time
+	Key, MD5, Owner string
+	Size            int64
+	Modified        time.Time
 }
 
 func (m Meta) entry() Entry {
-	return Entry{Key: m.Key, MD5: m.MD5, Size: m.Size, Modified: m.Modified}
+	return Entry{Key: m.Key, MD5: m.MD5, Owner: m.Owner, Size: m.Size, Modified: m.Modified}
 }
 
 // ListInput selects one page of a listing.

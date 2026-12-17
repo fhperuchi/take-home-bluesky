@@ -43,6 +43,8 @@ check_fails "If-None-Match is 304" "304" api get-object --bucket cli --key docs/
 for i in 1 2 3 4 5; do api put-object --bucket cli --key "logs/$i" --body hello.txt >/dev/null; done
 check "list-objects-v2 with a prefix" \
   "$(api list-objects-v2 --bucket cli --prefix logs/ --query 'Contents[].Key')" "logs/1	logs/2	logs/3	logs/4	logs/5"
+check "list-objects-v2 --fetch-owner" \
+  "$(api list-objects-v2 --bucket cli --prefix logs/1 --fetch-owner --query 'Contents[0].Owner.ID')" "anonymous"
 PAGE=$(aws s3api list-objects-v2 --bucket cli --prefix logs/ --max-keys 2 --no-paginate --query '[Contents[].Key,IsTruncated,NextContinuationToken]' --output json)
 TOKEN=$(node -p "JSON.parse(process.argv[1])[2]" "$PAGE")
 check "first page of 2" "$(node -p "JSON.parse(process.argv[1]).slice(0,2).join()" "$PAGE")" "logs/1,logs/2,true"

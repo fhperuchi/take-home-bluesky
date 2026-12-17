@@ -1,5 +1,5 @@
 # Sourced by run.sh and demo.sh from the repository root. Needs PORT.
-WORK=$(mktemp -d)
+WORK='.'
 SERVER=
 cleanup() {
   [ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null && wait "$SERVER" 2>/dev/null || true

@@ -1,0 +1,12 @@
+Subject: Uploads stuck on 503 "Writes are disabled after a disk error" after a traffic spike
+
+We run bskystore under systemd with LimitNOFILE=4096. Yesterday a batch job opened a few
+thousand connections at once. One upload in the middle of that got a 500, and from then
+on every PutObject returned 503 ServiceUnavailable "Writes are disabled after a disk error."
+The upload that got the 500 still shows up in list-objects-v2.
+
+Downloads and listings kept working the whole time, and our load balancer's health check
+(a HEAD on the bucket) kept passing, so nothing paged and nothing failed over. It only
+cleared when someone restarted the service about 40 minutes later. The disk is healthy:
+no kernel I/O errors and plenty of free space. The server log says "folder fsync failed;
+writes disabled until restart".

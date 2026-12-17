@@ -18,6 +18,7 @@ type PutInput struct {
 	Body              io.Reader
 	Size              int64 // declared length; the body must match it
 	Headers, UserMeta map[string]string
+	Owner             string
 	// Finalize verifies the client's checksums after the body is read. An error
 	// aborts the PUT.
 	Finalize func(md5 []byte) (*Checksum, error)
@@ -113,6 +114,7 @@ func (s *Store) writeObject(tmp *os.File, in PutInput) (Meta, error) {
 		Modified: time.Now().UTC().Truncate(time.Millisecond),
 		Headers:  in.Headers,
 		UserMeta: in.UserMeta,
+		Owner:    in.Owner,
 	}
 	if err := writeFooter(tmp, meta); err != nil {
 		return Meta{}, diskError("write footer", err)

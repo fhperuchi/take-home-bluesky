@@ -1458,7 +1458,7 @@
     {
       "id": "rect-pe4",
       "type": "rectangle",
-      "x": 2115,
+      "x": 2113.333333333333,
       "y": 357.5,
       "width": 250,
       "height": 108,
@@ -1471,8 +1471,8 @@
       "roughness": 1,
       "opacity": 100,
       "seed": 756225469,
-      "version": 2,
-      "versionNonce": 325291651,
+      "version": 3,
+      "versionNonce": 938913464,
       "isDeleted": false,
       "groupIds": [],
       "frameId": null,
@@ -1489,7 +1489,7 @@
           "type": "arrow"
         }
       ],
-      "updated": 1797284348960,
+      "updated": 1797533114287,
       "link": null,
       "locked": false,
       "index": "aa",
@@ -1498,7 +1498,7 @@
     {
       "id": "text-pe4",
       "type": "text",
-      "x": 2150.5040435791016,
+      "x": 2148.8373769124346,
       "y": 381.5,
       "width": 178.99191284179688,
       "height": 60,
@@ -1511,14 +1511,14 @@
       "roughness": 1,
       "opacity": 100,
       "seed": 1214190946,
-      "version": 7,
-      "versionNonce": 325425096,
+      "version": 8,
+      "versionNonce": 1939871672,
       "isDeleted": false,
       "groupIds": [],
       "frameId": null,
       "roundness": null,
       "boundElements": [],
-      "updated": 1797508425035,
+      "updated": 1797533114287,
       "link": null,
       "locked": false,
       "text": "500, then 503 Service\nUnavailable for all\nwrites until restart",
@@ -4650,7 +4650,7 @@
       "type": "arrow",
       "x": 2240,
       "y": 316,
-      "width": 0,
+      "width": 0.7242582897033571,
       "height": 41.5,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -4661,8 +4661,8 @@
       "roughness": 1,
       "opacity": 100,
       "seed": 1640729470,
-      "version": 2,
-      "versionNonce": 1335290115,
+      "version": 3,
+      "versionNonce": 674521272,
       "isDeleted": false,
       "groupIds": [],
       "frameId": null,
@@ -4670,7 +4670,7 @@
         "type": 2
       },
       "boundElements": [],
-      "updated": 1797284348960,
+      "updated": 1797533114287,
       "link": null,
       "locked": false,
       "points": [
@@ -4679,7 +4679,7 @@
           0
         ],
         [
-          0,
+          -0.7242582897033571,
           41.5
         ]
       ],

@@ -33,8 +33,12 @@ type listResult struct {
 type listEntry struct {
 	Key, LastModified, ETag string
 	Size                    int64
+	Owner                   *listOwner `xml:",omitempty"`
 	StorageClass            string
 }
+
+// listOwner is an object's owner, sent only when the client asks with fetch-owner.
+type listOwner struct{ ID, DisplayName string }
 
 // listPrefix is one group of keys in a listResult, when a delimiter is used.
 type listPrefix struct{ Prefix string }
@@ -46,6 +50,10 @@ func (h *handler) list(w http.ResponseWriter, q url.Values, bucket string) error
 	if err := allowOnly(q, "list-type", "prefix", "delimiter", "max-keys", "start-after",
 		"continuation-token", "encoding-type", "fetch-owner"); err != nil {
 		return err
+	}
+	fetchOwner := strings.EqualFold(q.Get("fetch-owner"), "true")
+	if v := q.Get("fetch-owner"); v != "" && !fetchOwner && !strings.EqualFold(v, "false") {
+		return badRequest("InvalidArgument", "fetch-owner is not valid.")
 	}
 
 	in := store.ListInput{Prefix: q.Get("prefix"), Delimiter: q.Get("delimiter"), After: q.Get("start-after"), Max: maxPage}
@@ -82,10 +90,18 @@ func (h *handler) list(w http.ResponseWriter, q url.Values, bucket string) error
 		KeyCount: len(page.Entries) + len(page.Prefixes), IsTruncated: page.Truncated,
 	}
 	for _, e := range page.Entries {
-		out.Contents = append(out.Contents, listEntry{
+		entry := listEntry{
 			Key: encode(e.Key), ETag: quoteETag(e.MD5), Size: e.Size, StorageClass: "STANDARD",
 			LastModified: e.Modified.Format("2006-01-02T15:04:05.000Z"),
-		})
+		}
+		if fetchOwner {
+			owner := e.Owner
+			if owner == "" { // stored before owners were recorded; all writes were anonymous
+				owner = fakeOwner
+			}
+			entry.Owner = &listOwner{ID: owner, DisplayName: owner}
+		}
+		out.Contents = append(out.Contents, entry)
 	}
 	for _, p := range page.Prefixes {
 		out.CommonPrefixes = append(out.CommonPrefixes, listPrefix{encode(p)})

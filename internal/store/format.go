@@ -38,6 +38,7 @@ type Meta struct {
 	Modified time.Time
 	Headers  map[string]string
 	UserMeta map[string]string
+	Owner    string `json:",omitempty"` // empty in objects written before owners were stored
 }
 
 func writeFooter(w io.Writer, m Meta) error {

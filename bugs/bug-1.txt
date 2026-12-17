@@ -1,0 +1,6 @@
+Subject: ListObjectsV2 omits owners when we request them
+
+We use `aws s3api list-objects-v2 --bucket bkt --fetch-owner` while auditing
+objects. The request succeeds, but none of the returned `Contents` entries has
+an `Owner`. We expected either owner information or a clear unsupported-operation
+response rather than a successful response that silently ignores the option.

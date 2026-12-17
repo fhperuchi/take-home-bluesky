@@ -16,6 +16,9 @@ const (
 	metaPrefix  = "X-Amz-Meta-"
 )
 
+// fakeOwner is stored as every object's owner until requests are authenticated.
+const fakeOwner = "anonymous"
+
 var storedHeaders = []string{"Content-Type", "Cache-Control", "Content-Disposition",
 	"Content-Encoding", "Content-Language", "Expires"}
 
@@ -52,7 +55,7 @@ func (h *handler) put(w http.ResponseWriter, r *http.Request, bucket, key string
 	}
 
 	meta, err := h.store.Put(store.PutInput{
-		Bucket: bucket, Key: key, Size: size, Headers: headers, UserMeta: userMeta,
+		Bucket: bucket, Key: key, Size: size, Headers: headers, UserMeta: userMeta, Owner: fakeOwner,
 		Body: io.TeeReader(body, verify),
 		Finalize: func(md5 []byte) (*store.Checksum, error) {
 			return verify.Finalize(md5, trailers())

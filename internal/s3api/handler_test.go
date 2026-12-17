@@ -364,6 +364,7 @@ type listing struct {
 	Contents                            []struct {
 		Key, ETag, LastModified, StorageClass string
 		Size                                  int64
+		Owner                                 *struct{ ID, DisplayName string }
 	}
 	CommonPrefixes []struct{ Prefix string }
 }
@@ -442,6 +443,22 @@ func TestListErrors(t *testing.T) {
 	}
 	for _, q := range []string{"", "?location", "?list-type=1", "?list-type=2&versions"} {
 		s.do("GET", "/bkt"+q, "").fails(501, "NotImplemented")
+	}
+	s.do("GET", "/bkt?list-type=2&fetch-owner=x", "").fails(400, "InvalidArgument")
+}
+
+func TestListFetchOwner(t *testing.T) {
+	s := start(t)
+	s.do("PUT", "/bkt/k", "v").status(200)
+	for _, q := range []string{"fetch-owner=true", "fetch-owner=TRUE"} {
+		if o := s.list(q).Contents[0].Owner; o == nil || o.ID != "anonymous" || o.DisplayName != "anonymous" {
+			t.Errorf("%s: owner %+v, want anonymous", q, o)
+		}
+	}
+	for _, q := range []string{"", "fetch-owner=false"} {
+		if o := s.list(q).Contents[0].Owner; o != nil {
+			t.Errorf("%q: owner %+v, want none", q, o)
+		}
 	}
 }
 
