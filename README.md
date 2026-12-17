@@ -39,8 +39,14 @@ aws s3api head-object --bucket demo --key docs/hello.txt
 
 # ListObjectsV2, with a prefix and one page at a time
 aws s3api list-objects-v2 --bucket demo --prefix docs/
-aws s3api list-objects-v2 --bucket demo --max-keys 1 --no-paginate
-aws s3api list-objects-v2 --bucket demo --max-keys 1 --no-paginate --continuation-token <NextContinuationToken>
+aws s3api list-objects-v2 --bucket demo --max-keys 1
+# ListObjectsV2 paginated list
+echo hi > /tmp/hi.txt
+for k in a.txt b.txt c.txt d.txt e.txt; do
+  aws s3api put-object --bucket demo --key $k --body /tmp/hi.txt >/dev/null
+done
+aws --no-cli-pager s3api list-objects-v2 --bucket demo --max-keys 1 --no-paginate --query '[Contents[].Key, NextContinuationToken]'
+aws --no-cli-pager s3api list-objects-v2 --bucket demo --max-keys 1 --no-paginate --continuation-token <NextContinuationToken> --query '[Contents[].Key, NextContinuationToken]'
 
 # DeleteObject
 aws s3api delete-object --bucket demo --key docs/hello.txt
@@ -80,7 +86,7 @@ open [docs/flows.excalidraw](docs/flows.excalidraw) at excalidraw.com.
 The effort went into durability, concurrency and partial failure rather than S3 coverage.
 
 - **Added beyond the five operations:** CreateBucket and HeadBucket, so clients have somewhere to write.
-- **Left out:** multipart upload, so `aws s3 cp` fails above 8 MB. Use `s3api put-object`, which is limited only by disk space (tested at 1 GB).
+- **Left out:** multipart (faster) upload, so `aws s3 cp` fails above 8 MB. Use `s3api put-object`, which is limited only by disk space (tested at 1 GB).
 - **Out of scope in the assignment:** signature checks, auth, ACLs, versioning, multiple nodes.
 - Anything unsupported returns `501`. Ignoring it could store one part of a multipart upload as the whole object.
 

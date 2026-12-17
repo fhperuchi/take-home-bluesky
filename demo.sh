@@ -23,7 +23,7 @@ run aws s3api head-object --bucket demo --key docs/hello.txt
 run aws s3api get-object --bucket demo --key docs/hello.txt out.txt
 run cat out.txt
 
-title "3. Range: 206 Partial Content, and 416 past the end"
+title "3. Range: 206 Partial Content, and 416 Range Not Satisfiable past the end"
 run curl -si -H "Range: bytes=6-12" "$AWS_ENDPOINT_URL/demo/docs/hello.txt"
 echo
 run curl -s -o /dev/null -w '%{http_code}\n' -H "Range: bytes=999-" "$AWS_ENDPOINT_URL/demo/docs/hello.txt"
@@ -33,8 +33,9 @@ for i in 1 2 3; do aws s3api put-object --bucket demo --key "logs/$i" --body hel
 run aws s3api list-objects-v2 --bucket demo --prefix logs/ --query 'Contents[].Key'
 run aws s3api list-objects-v2 --bucket demo --prefix logs/ --max-keys 2 --no-paginate --query '[Contents[].Key, IsTruncated, NextContinuationToken]'
 
-title "5. DeleteObject: 204, then 404"
+title "5. DeleteObject: 204 No content, then 404 Not found"
 run curl -s -o /dev/null -w '%{http_code}\n' -X DELETE "$AWS_ENDPOINT_URL/demo/logs/1"
+#run aws s3api delete-object --bucket demo --key logs/1
 run aws s3api get-object --bucket demo --key logs/1 out.txt
 
 title "6. kill -9 while a 50 MB upload is overwriting docs/hello.txt"
