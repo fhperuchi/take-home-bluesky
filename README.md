@@ -63,6 +63,9 @@ go test -race -count=1 ./...
 # AWS CLI, boto3, and the AWS SDKs for Go and JavaScript; needs uv, node and 4 GB of free disk
 ./e2e/run.sh
 
+# pytest suite: boto3, core S3 behaviour, and kill -9 durability, one result per test
+uv run --no-project --with pytest --with 'boto3[crt]' pytest e2e/py
+
 # Guided demo, including a crash in the middle of an upload
 ./demo.sh
 ```
