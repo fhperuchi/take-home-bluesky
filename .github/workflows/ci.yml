@@ -59,8 +59,46 @@ jobs:
       - name: End-to-end tests with real S3 clients
         run: ./e2e/run.sh
 
+  e2e-pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: astral-sh/setup-uv@v6
+
+      - name: pytest e2e suite (boto3, core S3, kill -9 durability)
+        run: >-
+          uv run -q --no-project --with pytest --with 'boto3[crt]'
+          pytest e2e/py --junitxml=pytest-report.xml
+
+      - name: Test summary
+        if: always()
+        run: |
+          [ -f pytest-report.xml ] || exit 0
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          suite = ET.parse("pytest-report.xml").getroot().find("testsuite")
+          a = suite.attrib
+          print(f"### pytest e2e: {a['tests']} tests, {a['failures']} failed, {a['errors']} errors, {a['skipped']} skipped\n")
+          print("| Result | Test |\n|---|---|")
+          for case in suite.iter("testcase"):
+              result = next((c.tag for c in case if c.tag in ("failure", "error", "skipped")), "passed")
+              icon = {"passed": "✅", "skipped": "⏭️"}.get(result, "❌")
+              print(f"| {icon} {result} | `{case.get('classname')}::{case.get('name')}` |")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-report
+          path: pytest-report.xml
+          if-no-files-found: ignore
+
   release:
-    needs: [check, e2e]
+    needs: [check, e2e, e2e-pytest]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
