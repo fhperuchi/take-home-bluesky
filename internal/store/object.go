@@ -31,7 +31,7 @@ func (s *Store) Get(bucket, key string) (*Object, error) {
 		return nil, ErrNoSuchKey
 	}
 	if err != nil {
-		return nil, fmt.Errorf("open object: %w", err)
+		return nil, diskError("open object", err)
 	}
 	meta, err := readMeta(f)
 	if err != nil {

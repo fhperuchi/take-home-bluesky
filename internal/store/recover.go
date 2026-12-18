@@ -19,7 +19,7 @@ func open(dir string, opt Options, fs fsOps) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{dir: dir, opt: opt, fs: fs, index: map[string][]Entry{}}
+	s := &Store{dir: dir, opt: opt, fs: fs, index: map[string][]Entry{}, dirs: map[string]*os.File{}}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -27,7 +27,7 @@ func open(dir string, opt Options, fs fsOps) (*Store, error) {
 		return nil, err
 	}
 	if err := s.recover(); err != nil {
-		s.lock.Close()
+		s.Close()
 		return nil, err
 	}
 	return s, nil

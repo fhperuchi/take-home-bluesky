@@ -554,3 +554,14 @@ func TestMalformedQueryIsRejected(t *testing.T) {
 	s.do("GET", "/bkt?list-type=2&prefix=%zz", "").fails(400, "InvalidURI")
 	s.do("GET", "/bkt/k", "").content("old")
 }
+
+func TestUnavailableErrors(t *testing.T) {
+	for err, want := range map[error]string{
+		fmt.Errorf("open: %w", store.ErrTooManyOpenFiles): "SlowDown",
+		store.ErrWritesDisabled:                           "ServiceUnavailable",
+	} {
+		if got := toAPIError(err); got.Status != 503 || got.Code != want {
+			t.Errorf("%v: got %d %s, want 503 %s", err, got.Status, got.Code, want)
+		}
+	}
+}

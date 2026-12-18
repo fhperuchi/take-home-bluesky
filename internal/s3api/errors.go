@@ -46,6 +46,8 @@ func toAPIError(err error) *apiError {
 		return &apiError{507, "InsufficientStorage", "Not enough disk space."}
 	case errors.Is(err, store.ErrWritesDisabled):
 		return &apiError{503, "ServiceUnavailable", "Writes are disabled after a disk error."}
+	case errors.Is(err, store.ErrTooManyOpenFiles):
+		return &apiError{503, "SlowDown", "Please reduce your request rate."}
 	default:
 		return &apiError{500, "InternalError", "We encountered an internal error."}
 	}

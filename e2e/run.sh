@@ -85,4 +85,11 @@ check "1 GB get-object" "$(cmp big big.out && echo same)" "same"
 PEAK=$(($(sort -n rss | tail -1) / 1024))
 check "server memory stays under 100 MB (peak ${PEAK} MB)" "$((PEAK < 100))" 1
 
+echo "== out of file descriptors (ulimit -n 64)"
+kill "$SERVER"; wait "$SERVER" 2>/dev/null || true
+FD_LIMIT=64 start_server
+python3 -I "$OLDPWD/e2e/fd_exhaustion.py" "$AWS_ENDPOINT_URL"
+check "writes were never disabled" "$(grep -c 'writes disabled' server.log || true)" 0
+check "head-bucket health check" "$(aws s3api head-bucket --bucket cli >/dev/null && echo ok)" ok
+
 echo "ALL PASSED"
