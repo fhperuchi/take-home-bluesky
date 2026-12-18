@@ -14,8 +14,9 @@ export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_M
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1 AWS_PAGER=
 export AWS_ENDPOINT_URL="http://127.0.0.1:$PORT"
 
-start_server() {
-  "$WORK/bskystore" -addr "127.0.0.1:$PORT" -data "$WORK/data" 2>>"$WORK/server.log" &
+start_server() { # FD_LIMIT, if set, caps the server's open files (ulimit -n)
+  (if [ -n "${FD_LIMIT:-}" ]; then ulimit -n "$FD_LIMIT"; fi
+   exec "$WORK/bskystore" -addr "127.0.0.1:$PORT" -data "$WORK/data" 2>>"$WORK/server.log") &
   SERVER=$!
   for _ in $(seq 100); do
     kill -0 "$SERVER" 2>/dev/null || break

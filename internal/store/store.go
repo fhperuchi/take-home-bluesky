@@ -27,6 +27,7 @@ var (
 	ErrNoSuchKey         = errors.New("no such key")
 	ErrNoSpace           = errors.New("not enough disk space")
 	ErrWritesDisabled    = errors.New("writes are disabled after a failed fsync; restart the server")
+	ErrTooManyOpenFiles  = errors.New("out of file descriptors; retry later")
 	ErrIncompleteBody    = errors.New("body length does not match the declared length")
 	ErrLocked            = errors.New("data folder is in use by another server")
 )
@@ -47,7 +48,8 @@ type Store struct {
 	// Set after a failed folder fsync, cleared only by a restart. Retrying is
 	// not safe: the next fsync can succeed without the data being on disk.
 	writesDisabled atomic.Bool
-	syncMu         sync.Mutex // see syncDir
+	syncMu         sync.Mutex          // see syncDir
+	dirs           map[string]*os.File // open folders, so an fsync never needs a new descriptor
 
 	stripes  [256]sync.RWMutex // one per group of keys
 	createMu sync.Mutex
@@ -72,6 +74,9 @@ func (s *Store) CreateBucket(name string) error {
 		return diskError("create bucket", err)
 	}
 	if err := s.syncDir(filepath.Join(s.dir, "buckets")); err != nil {
+		return err
+	}
+	if _, err := s.openDir(s.bucketDir(name)); err != nil {
 		return err
 	}
 	s.indexMu.Lock()
@@ -125,17 +130,52 @@ func (s *Store) commit(bucket, key string, change func(path string) error, updat
 	return err
 }
 
-func (s *Store) Close() error { return s.lock.Close() }
+// WritesDisabled reports whether a failed fsync has stopped all writes.
+func (s *Store) WritesDisabled() bool { return s.writesDisabled.Load() }
+
+func (s *Store) Close() error {
+	s.syncMu.Lock()
+	for _, d := range s.dirs {
+		d.Close()
+	}
+	s.dirs = nil
+	s.syncMu.Unlock()
+	return s.lock.Close()
+}
+
+// openDir returns the folder's cached handle, opening it on first use.
+func (s *Store) openDir(path string) (*os.File, error) {
+	s.syncMu.Lock()
+	defer s.syncMu.Unlock()
+	return s.openDirLocked(path)
+}
+
+func (s *Store) openDirLocked(path string) (*os.File, error) {
+	if d, ok := s.dirs[path]; ok {
+		return d, nil
+	}
+	d, err := s.fs.openDir(path)
+	if err != nil {
+		return nil, diskError("open folder", err)
+	}
+	s.dirs[path] = d
+	return d, nil
+}
 
 // syncDir runs one folder fsync at a time. A failed fsync may have covered other
 // writes too, so those must see writesDisabled instead of trusting a later fsync.
+// Failing to open the folder is different: no fsync ran, so nothing was lost.
 func (s *Store) syncDir(path string) error {
 	s.syncMu.Lock()
 	defer s.syncMu.Unlock()
 	if s.writesDisabled.Load() {
 		return ErrWritesDisabled
 	}
-	if err := s.fs.syncDir(path); err != nil {
+	d, err := s.openDirLocked(path)
+	if err != nil {
+		return err
+	}
+	if err := s.fs.syncDir(d); err != nil {
 		s.writesDisabled.Store(true)
 		s.opt.Log.Error("folder fsync failed; writes disabled until restart", "path", path, "err", err)
 		return fmt.Errorf("fsync folder: %w", err)
@@ -181,6 +221,9 @@ func (s *Store) checkSpace(size int64) error {
 func diskError(op string, err error) error {
 	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
 		return fmt.Errorf("%s: %w", op, ErrNoSpace)
+	}
+	if errors.Is(err, syscall.EMFILE) || errors.Is(err, syscall.ENFILE) {
+		return fmt.Errorf("%s: %w: %w", op, ErrTooManyOpenFiles, err)
 	}
 	return fmt.Errorf("%s: %w", op, err)
 }

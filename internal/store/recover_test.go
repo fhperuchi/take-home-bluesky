@@ -98,9 +98,9 @@ func TestOpenSyncsBucketDirs(t *testing.T) {
 	s.Close()
 	var synced []string
 	fs := realFS
-	fs.syncDir = func(path string) error {
-		synced = append(synced, path)
-		return realFS.syncDir(path)
+	fs.syncDir = func(d *os.File) error {
+		synced = append(synced, d.Name())
+		return realFS.syncDir(d)
 	}
 	again, err := open(s.dir, quiet(), fs)
 	if err != nil {
@@ -118,7 +118,7 @@ func TestOpenFailsIfSyncFails(t *testing.T) {
 	s := seed(t, "a")
 	s.Close()
 	fs := realFS
-	fs.syncDir = func(string) error { return errInjected }
+	fs.syncDir = func(*os.File) error { return errInjected }
 	if _, err := open(s.dir, quiet(), fs); !errors.Is(err, errInjected) {
 		t.Errorf("got %v, want the fsync error", err)
 	}

@@ -96,6 +96,10 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request) error {
 		if !h.store.BucketExists(bucket) {
 			return store.ErrNoSuchBucket
 		}
+		// Load balancers use this as a health check, so it must fail when PUTs do.
+		if h.store.WritesDisabled() {
+			return store.ErrWritesDisabled
+		}
 		w.WriteHeader(http.StatusOK)
 		return nil
 	case key == "":

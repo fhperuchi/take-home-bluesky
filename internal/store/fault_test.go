@@ -88,7 +88,7 @@ func TestBodyErrorsAreTheClientsFault(t *testing.T) {
 func TestFolderSyncFailureDisablesWrites(t *testing.T) {
 	s := newStore(t)
 	put(t, s, "k", "old")
-	s.fs.syncDir = func(string) error { return errInjected }
+	s.fs.syncDir = func(*os.File) error { return errInjected }
 	if _, err := s.Put(PutInput{Bucket: "bkt", Key: "k", Body: strings.NewReader("new"), Size: 3}); !errors.Is(err, errInjected) {
 		t.Errorf("got %v, want the fsync error", err)
 	}
@@ -114,7 +114,7 @@ func TestFolderSyncFailureDisablesWrites(t *testing.T) {
 func TestDeleteFolderSyncFailure(t *testing.T) {
 	s := newStore(t)
 	put(t, s, "k", "old")
-	s.fs.syncDir = func(string) error { return errInjected }
+	s.fs.syncDir = func(*os.File) error { return errInjected }
 	if err := s.Delete("bkt", "k"); !errors.Is(err, errInjected) {
 		t.Errorf("got %v, want the fsync error", err)
 	}
@@ -130,7 +130,7 @@ func TestDurabilityOrder(t *testing.T) {
 	var ops []string
 	s.fs.syncFile = func(f *os.File) error { ops = append(ops, "fsync file"); return realFS.syncFile(f) }
 	s.fs.rename = func(a, b string) error { ops = append(ops, "rename"); return realFS.rename(a, b) }
-	s.fs.syncDir = func(p string) error { ops = append(ops, "fsync folder"); return realFS.syncDir(p) }
+	s.fs.syncDir = func(d *os.File) error { ops = append(ops, "fsync folder"); return realFS.syncDir(d) }
 	put(t, s, "k", "data")
 	if want := []string{"fsync file", "rename", "fsync folder"}; !slices.Equal(ops, want) {
 		t.Errorf("PUT did %q, want %q", ops, want)
@@ -178,7 +178,7 @@ func TestFolderSyncFailureAlsoFailsWritesInFlight(t *testing.T) {
 
 			var calls atomic.Int32
 			firstSyncing, firstFailed := make(chan struct{}), make(chan struct{})
-			s.fs.syncDir = func(string) error {
+			s.fs.syncDir = func(*os.File) error {
 				if calls.Add(1) > 1 {
 					<-firstFailed
 					return nil
@@ -204,5 +204,46 @@ func TestFolderSyncFailureAlsoFailsWritesInFlight(t *testing.T) {
 				t.Errorf("first write got %v, want the fsync error", err)
 			}
 		})
+	}
+}
+
+// Running out of file descriptors is not a disk error: no fsync ran, so writes
+// must fail with a retryable error and work again once descriptors free up.
+func TestOutOfFileDescriptorsKeepsWritesOn(t *testing.T) {
+	s := newStore(t)
+	s.fs.openDir = func(string) (*os.File, error) {
+		return nil, &os.PathError{Op: "open", Path: "x", Err: syscall.EMFILE}
+	}
+	// Folders the store already knows keep their open handle, so commits work.
+	put(t, s, "k", "data")
+	if err := s.Delete("bkt", "k"); err != nil {
+		t.Errorf("delete: %v", err)
+	}
+	if err := s.CreateBucket("other"); !errors.Is(err, ErrTooManyOpenFiles) {
+		t.Errorf("create bucket: got %v, want ErrTooManyOpenFiles", err)
+	}
+	if s.WritesDisabled() {
+		t.Fatal("running out of descriptors disabled writes")
+	}
+
+	s.fs.openDir = realFS.openDir
+	if err := s.CreateBucket("other"); err != nil {
+		t.Errorf("create bucket retry: %v", err)
+	}
+	if _, err := s.Put(PutInput{Bucket: "other", Key: "k", Body: strings.NewReader("x"), Size: 1}); err != nil {
+		t.Errorf("put in the new bucket: %v", err)
+	}
+}
+
+func TestFolderSyncFailureIsReported(t *testing.T) {
+	s := newStore(t)
+	if s.WritesDisabled() {
+		t.Fatal("a new store has writes disabled")
+	}
+	put(t, s, "k", "data")
+	s.fs.syncDir = func(*os.File) error { return errInjected }
+	s.Delete("bkt", "k")
+	if !s.WritesDisabled() {
+		t.Error("WritesDisabled is false after a failed folder fsync")
 	}
 }
